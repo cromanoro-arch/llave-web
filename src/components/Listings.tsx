@@ -15,6 +15,10 @@ const toBs = (usd: string) => {
   if (!n) return "";
   return `Bs ${(n * TC).toLocaleString("es-BO", { maximumFractionDigits: 0 })}`;
 };
+const fecha = (iso: string) => {
+  const [y, m] = iso.split("-");
+  return `${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][Number(m) - 1]} ${y}`;
+};
 const seccion: Record<string, string> = { Casa: "Casas", Departamento: "Deptos", Terreno: "Terrenos", Oficina: "Oficinas", Auto: "Autos" };
 // Línea "✓ Con": lo que tiene el aviso y que todavía no dice su ficha (para no repetir "Garaje").
 const conLabel = (l: (typeof listings)[number]) => {
@@ -44,7 +48,7 @@ export default function Listings() {
     <section id="explorar" className="container-x py-12">
       <div className="flex flex-wrap items-end justify-between gap-3 rule-double pb-3">
         <h2 className="sec-tag">Clasificados</h2>
-        <p className="label-mono">{listings.length} avisos · precio en USD y Bs · papeles revisados</p>
+        <p className="label-mono">{listings.length} avisos · precio en USD y Bs · venta y alquiler</p>
       </div>
       <Filtros f={f} set={cambiar} total={listings.length} hay={shown.length} />
       {yo && (
@@ -70,12 +74,20 @@ export default function Listings() {
       <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((l) => (
           <article key={l.id} className="relative flex flex-col border-2 border-ink bg-paper-card">
-            <div className="halftone relative h-40 border-b-2 border-ink">
+            <div className="halftone relative h-40 overflow-hidden border-b-2 border-ink">
+              {l.fotos?.[0] ? (
+                // Foto del aviso original, servida desde su página (no se copia).
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={l.fotos[0]} alt={l.title} loading="lazy" referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  className="absolute inset-0 h-full w-full object-cover" />
+              ) : (
+                <Icon name={l.icon} className="absolute inset-0 m-auto h-14 w-14 text-ink/50" />
+              )}
               <span className="absolute left-3 top-3 bg-ink px-2 py-1 font-mono text-[11px] font-semibold uppercase text-yel">
-                {seccion[l.type]} · Aviso {String(l.id).padStart(4, "0")}
+                {l.operacion === "Alquiler" ? "Alquiler" : seccion[l.type]} · Aviso {String(l.id).padStart(4, "0")}
               </span>
-              <Icon name={l.icon} className="absolute inset-0 m-auto h-14 w-14 text-ink/50" />
-              {l.photos > 0 && <span className="absolute bottom-3 left-3 bg-paper-card px-2 py-0.5 font-mono text-[11px]">{l.photos} fotos</span>}
+              {l.photos > 0 && <span className="absolute bottom-3 left-3 bg-paper-card px-2 py-0.5 font-mono text-[11px]">{l.photos} fotos{l.fuente ? ` · ${l.fuente.sitio}` : ""}</span>}
             </div>
             {l.tag && <span className="stamp absolute right-3 top-[132px]">{l.tag}</span>}
             <div className="flex flex-1 flex-col p-5">
@@ -87,7 +99,14 @@ export default function Listings() {
               <p className="mt-3 font-serif text-lg font-semibold leading-tight">{l.title}</p>
               <p className="label-mono mt-1">{l.city}</p>
               <p className="mt-3 font-head text-4xl font-black italic uppercase leading-none text-red">{l.price}</p>
-              {toBs(l.price) && <p className="mt-1 font-mono text-[11px] text-ink-mute">{toBs(l.price)} · TC oficial</p>}
+              {l.operacion === "Alquiler" ? (
+                l.alquilerBs && <p className="mt-1 font-mono text-[11px] text-ink-mute">
+                  ≈ USD {Math.round(l.alquilerBs / TC).toLocaleString("es-BO")} al mes · TC oficial
+                  {l.expensasBs ? ` · total con expensas Bs ${(l.alquilerBs + l.expensasBs).toLocaleString("es-BO")}` : ""}
+                </p>
+              ) : (
+                toBs(l.price) && <p className="mt-1 font-mono text-[11px] text-ink-mute">{toBs(l.price)} · TC oficial</p>
+              )}
               <dl className="mt-3 font-mono text-[12.5px]">
                 {l.specs.map((s) => (
                   <div key={s} className="flex gap-2 border-t border-ink py-1.5"><span className="text-red">■</span>{s}</div>
@@ -95,6 +114,14 @@ export default function Listings() {
                 {l.extra && <div className="flex gap-2 border-t border-ink py-1.5"><span className="text-red">■</span>{l.extra}</div>}
                 {conLabel(l) && <div className="flex gap-2 border-t border-ink py-1.5"><span className="text-red">✓</span>{conLabel(l)}</div>}
               </dl>
+              {l.fuente && (
+                <p className="mt-3 border-2 border-dashed border-ink px-3 py-2 font-mono text-[11px] leading-snug">
+                  Publica: <b>{l.fuente.publica}</b> en {l.fuente.sitio} · actualizado {fecha(l.fuente.actualizado)}.
+                  {l.fuente.publica === "Inmobiliaria" && " Suelen cobrar 1 mes de comisión y 1 de garantía."}{" "}
+                  La Llave aún no lo verificó.{" "}
+                  <a href={l.fuente.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-red underline">Ver aviso original ↗</a>
+                </p>
+              )}
               {l.verified && <p className="mt-3 bg-ink px-3 py-2 font-mono text-[11px] font-semibold uppercase text-yel">✓ {l.verified}</p>}
               <div className="mt-auto pt-4"><div className="grid grid-cols-2 border-2 border-ink">
                 <VisitButton title={`${l.title} · ${l.city}`} type={l.type} className="bg-red py-2.5 font-head text-base font-black uppercase text-white hover:bg-red-dark">
