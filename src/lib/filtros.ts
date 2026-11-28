@@ -16,11 +16,11 @@ export const EXTRAS: { id: Extra; label: string }[] = [
 ];
 
 export type Filtros = {
-  tipo: string; // "" = todo · "Casa" · "Departamento" · "Terreno" · "Oficina" · "Auto"
+  tipo: string; // "" = todo · "Casa" · "Departamento" · "Terreno" · "Oficina" · "Auto" · "Alquiler" (todo lo que se alquila)
   ciudad: string;
   zona: string;
   moneda: "USD" | "Bs";
-  min: number; // precio, siempre guardado en USD
+  min: number; // precio, guardado en USD (en la sección Alquiler: Bs al mes)
   max: number;
   dorm: number;
   banos: number;
@@ -90,13 +90,16 @@ export function buscar(f: Filtros) {
 }
 
 export function cumple(l: Listing, f: Filtros): boolean {
-  if (f.tipo && l.type !== f.tipo) return false;
+  const alquiler = f.tipo === "Alquiler";
+  if (alquiler ? l.operacion !== "Alquiler" : f.tipo && l.type !== f.tipo) return false;
   if (f.para && !l.para.includes(f.para as Listing["para"][number])) return false;
   if (f.ciudad && l.ciudad !== f.ciudad) return false;
   if (f.zona && l.zona !== f.zona) return false;
-  if ((f.min || f.max) && !l.precioUsd) return false;
-  if (f.min && (l.precioUsd ?? 0) < f.min) return false;
-  if (f.max && (l.precioUsd ?? 0) > f.max) return false;
+  // En Alquiler el precio es Bs al mes; en el resto, el precio de venta en USD (los alquileres no tienen).
+  const precio = alquiler ? l.alquilerBs : l.precioUsd;
+  if ((f.min || f.max) && !precio) return false;
+  if (f.min && (precio ?? 0) < f.min) return false;
+  if (f.max && (precio ?? 0) > f.max) return false;
   // Dormitorios, baños, m² y extras solo los tienen los inmuebles: si se piden, los autos quedan fuera.
   if (f.dorm && (l.dormitorios ?? 0) < f.dorm) return false;
   if (f.banos && (l.banos ?? 0) < f.banos) return false;
@@ -114,7 +117,7 @@ export function cumple(l: Listing, f: Filtros): boolean {
 export function aplicar(lista: Listing[], f: Filtros): Listing[] {
   const r = lista.filter((l) => cumple(l, f));
   if (f.orden) {
-    const p = (l: Listing) => l.precioUsd ?? (f.orden === "barato" ? Infinity : -Infinity);
+    const p = (l: Listing) => (f.tipo === "Alquiler" ? l.alquilerBs : l.precioUsd) ?? (f.orden === "barato" ? Infinity : -Infinity);
     r.sort((a, b) => (f.orden === "barato" ? p(a) - p(b) : p(b) - p(a)));
   }
   return r;

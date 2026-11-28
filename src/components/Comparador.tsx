@@ -74,8 +74,10 @@ type Inmueble = {
   expensas: string; // Bs al mes
   extras: string[];
   papeles: string;
+  op: "Venta" | "Alquiler"; // en Alquiler, el precio es por mes
+  foto: string;
 };
-const inmVacio: Inmueble = { origen: "enlace", enlace: "", nombre: "", tipo: "", zona: "", precio: "", moneda: "USD", m2: "", terreno: "", dorm: "", banos: "", garaje: "", expensas: "", extras: [], papeles: "" };
+const inmVacio: Inmueble = { origen: "enlace", enlace: "", nombre: "", tipo: "", zona: "", precio: "", moneda: "USD", m2: "", terreno: "", dorm: "", banos: "", garaje: "", expensas: "", extras: [], papeles: "", op: "Venta", foto: "" };
 const inmuebles = listings.filter((l) => l.type !== "Auto");
 
 function inmDesde(id: string): Inmueble {
@@ -87,9 +89,10 @@ function inmDesde(id: string): Inmueble {
   const s = (n?: number) => (n !== undefined ? String(n) : "");
   return {
     origen: id, enlace: "", nombre: l.title, tipo: l.type, zona: [l.zona, l.ciudad].filter(Boolean).join(", "),
-    precio: s(l.precioUsd), moneda: "USD", m2: s(l.m2), terreno: s(l.terrenoM2), dorm: s(l.dormitorios), banos: s(l.banos), garaje: s(l.garaje),
-    expensas: (l.specs.find((x) => /expensas/i.test(x)) ?? "").replace(/[^\d]/g, ""), extras,
-    papeles: l.verified ? `Sí: ${l.verified}` : "",
+    ...(l.operacion === "Alquiler" ? { precio: s(l.alquilerBs), moneda: "Bs" as const } : { precio: s(l.precioUsd), moneda: "USD" as const }), m2: s(l.m2), terreno: s(l.terrenoM2), dorm: s(l.dormitorios), banos: s(l.banos), garaje: s(l.garaje),
+    expensas: l.expensasBs !== undefined ? String(l.expensasBs) : (l.specs.find((x) => /expensas/i.test(x)) ?? "").replace(/[^\d]/g, ""), extras,
+    papeles: l.verified ? `Sí: ${l.verified}` : l.fuente ? `No: aviso de ${l.fuente.publica.toLowerCase()} en ${l.fuente.sitio}` : "",
+    op: l.operacion ?? "Venta", foto: l.fotos?.[0] ?? "",
   };
 }
 
@@ -272,12 +275,30 @@ function LadoInmueble({ letra, a, set }: { letra: "A" | "B"; a: Inmueble; set: (
     <div className="border-2 border-ink bg-paper-card p-5">
       <div className="flex items-center gap-3">
         <Letra l={letra} />
-        <select value={a.origen} onChange={(e) => set(e.target.value === "enlace" ? { ...inmVacio } : inmDesde(e.target.value))} className={cls} aria-label={`Inmueble ${letra}`}>
+        <select value={a.origen} onChange={(e) => set(e.target.value === "enlace" ? { ...inmVacio, op: a.op, moneda: a.op === "Alquiler" ? "Bs" : "USD" } : inmDesde(e.target.value))} className={cls} aria-label={`Inmueble ${letra}`}>
           <option value="enlace">Pegar el enlace de otro aviso</option>
-          {inmuebles.map((l) => <option key={l.id} value={l.id}>La Llave: {l.title}</option>)}
+          <optgroup label="En venta">
+            {inmuebles.filter((l) => l.operacion !== "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+          </optgroup>
+          <optgroup label="En alquiler">
+            {inmuebles.filter((l) => l.operacion === "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.title} · {l.price}</option>)}
+          </optgroup>
         </select>
       </div>
+      {a.foto && (
+        <div className="relative mt-4 h-36 overflow-hidden border-2 border-ink bg-paper-dark">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={a.foto} alt={a.nombre} loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} className="h-full w-full object-cover" />
+          <span className="absolute bottom-2 left-2 bg-paper-card px-2 py-0.5 font-mono text-[11px]">{a.op === "Alquiler" ? "Alquiler" : "Venta"} · {a.zona}</span>
+        </div>
+      )}
       <div className="mt-4 grid gap-2">
+        <div className="flex border-2 border-ink font-mono text-xs font-semibold uppercase" role="group" aria-label="Operación">
+          {(["Venta", "Alquiler"] as const).map((o) => (
+            <button key={o} type="button" aria-pressed={a.op === o} onClick={() => set({ ...a, op: o, ...(o === "Alquiler" && a.op !== o ? { moneda: "Bs" as const } : {}) })}
+              className={`flex-1 py-1.5 ${a.op === o ? "bg-ink text-yel" : "bg-white hover:bg-paper-dark"}`}>{o === "Venta" ? "En venta" : "En alquiler"}</button>
+          ))}
+        </div>
         {a.origen === "enlace" && <input value={a.enlace} onChange={up("enlace")} type="url" placeholder="Enlace del aviso (Marketplace, grupo, otra página)" className={cls} />}
         <div className="grid grid-cols-[auto_1fr] items-end gap-2">
           <select value={a.tipo} onChange={up("tipo")} className={cls} aria-label="Tipo">
@@ -287,7 +308,7 @@ function LadoInmueble({ letra, a, set }: { letra: "A" | "B"; a: Inmueble; set: (
           <Campo t="Zona"><input value={a.zona} onChange={up("zona")} placeholder="Zona (ej.: Achumani, La Paz)" className={cls} /></Campo>
         </div>
         <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-          <Campo t="Precio"><input value={a.precio} onChange={up("precio")} inputMode="numeric" placeholder="Precio" className={cls} /></Campo>
+          <Campo t={a.op === "Alquiler" ? "Alquiler al mes" : "Precio"}><input value={a.precio} onChange={up("precio")} inputMode="numeric" placeholder={a.op === "Alquiler" ? "Alquiler al mes" : "Precio"} className={cls} /></Campo>
           <Moneda value={a.moneda} onChange={up("moneda")} />
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -360,6 +381,7 @@ function filasInmueble(A: Inmueble, B: Inmueble): Fila[] {
   const b = c(B);
   const p = (v?: number) => (v === undefined ? "—" : `USD ${fmt(v)} · Bs ${fmt(v * DOLAR)}`);
   const n = (v?: number, suf = "") => (v === undefined ? "—" : `${fmt(v)}${suf}`);
+  if (A.op === "Alquiler" || B.op === "Alquiler") return filasAlquiler(A, B, c(A), c(B), n);
   const dif = a.usd !== undefined && b.usd !== undefined && a.usd !== b.usd ? `El ${a.usd < b.usd ? "A" : "B"} cuesta USD ${fmt(Math.abs(a.usd - b.usd))} menos.` : undefined;
   // El precio por m² se compara sobre la misma base en los dos: construido si ambos lo tienen
   // (y ninguno es terreno); si no, el terreno.
@@ -391,16 +413,51 @@ function filasInmueble(A: Inmueble, B: Inmueble): Fila[] {
   return filas;
 }
 
+// Alquileres: lo que importa es cuánto sale al mes, con expensas, y cuánto espacio da cada boliviano.
+type Calc = { usd?: number; m2?: number; terreno?: number; dorm?: number; banos?: number; garaje?: number; expensas?: number };
+function filasAlquiler(A: Inmueble, B: Inmueble, a: Calc, b: Calc, n: (v?: number, suf?: string) => string): Fila[] {
+  const mixto = A.op !== B.op;
+  const bsMes = (x: Calc) => (x.usd === undefined ? undefined : x.usd * DOLAR);
+  const total = (x: Calc) => (bsMes(x) === undefined ? undefined : (bsMes(x) as number) + (x.expensas ?? 0));
+  const porM2 = (x: Calc) => (total(x) !== undefined && x.m2 ? (total(x) as number) / x.m2 : undefined);
+  const pr = (x: Calc, op: Inmueble["op"]) => (x.usd === undefined ? "—" : op === "Alquiler" ? `Bs ${fmt(x.usd * DOLAR)}/mes · USD ${fmt(x.usd)}` : `USD ${fmt(x.usd)} · Bs ${fmt(x.usd * DOLAR)} (venta)`);
+  const ta = total(a), tb = total(b);
+  const dif = !mixto && ta !== undefined && tb !== undefined && Math.round(ta) !== Math.round(tb) ? `El ${ta < tb ? "A" : "B"} te ahorra Bs ${fmt(Math.abs(ta - tb))} al mes, Bs ${fmt(Math.abs(ta - tb) * 12)} al año.` : undefined;
+  const filas: Fila[] = mixto
+    ? [{ label: "Precio", a: pr(a, A.op), b: pr(b, B.op), nota: "Uno es venta y el otro alquiler: pon los dos en alquiler (o en venta) para que el marcador compare lo mismo." }]
+    : [
+        // El alquiler solo y lo que cuesta entrar van como texto: el marcador ya cuenta el precio en "Total al mes".
+        { label: "Alquiler al mes", a: pr(a, "Alquiler"), b: pr(b, "Alquiler") },
+        { label: "Total al mes con expensas", a: n(ta, " Bs"), b: n(tb, " Bs"), va: ta, vb: tb, mejor: "menor", nota: dif ?? "Expensas en 0 = incluidas en el alquiler o sin expensas." },
+        { label: "Bs por m² al mes", a: n(porM2(a), " Bs/m²"), b: n(porM2(b), " Bs/m²"), va: porM2(a), vb: porM2(b), mejor: "menor", nota: "Cuánto pagas por cada metro: la forma justa de comparar un depto chico con uno grande." },
+        { label: "Para entrar (garantía + 1 mes)", a: n(bsMes(a) === undefined ? undefined : (bsMes(a) as number) * 2, " Bs"), b: n(bsMes(b) === undefined ? undefined : (bsMes(b) as number) * 2, " Bs"), nota: "Lo usual: 1 mes de garantía y el primer mes adelantado. Si es de inmobiliaria, súmale 1 mes de comisión." },
+      ];
+  filas.push(
+    { label: "m² construidos", a: n(a.m2, " m²"), b: n(b.m2, " m²"), va: a.m2, vb: b.m2, mejor: "mayor" },
+    { label: "Dormitorios", a: n(a.dorm), b: n(b.dorm), va: a.dorm, vb: b.dorm, mejor: "mayor" },
+    { label: "Baños", a: n(a.banos), b: n(b.banos), va: a.banos, vb: b.banos, mejor: "mayor" },
+    { label: "Garaje", a: a.garaje === undefined ? "—" : a.garaje === 0 ? "Sin garaje" : `${a.garaje} auto(s)`, b: b.garaje === undefined ? "—" : b.garaje === 0 ? "Sin garaje" : `${b.garaje} auto(s)`, va: a.garaje, vb: b.garaje, mejor: "mayor" },
+    { label: "Tipo", a: A.tipo || "—", b: B.tipo || "—" },
+    { label: "Zona", a: A.zona || "—", b: B.zona || "—" },
+    { label: "Lo que tiene", a: A.extras.join(", ") || "—", b: B.extras.join(", ") || "—" },
+    { label: "Verificado por La Llave", a: A.papeles || "No (aviso externo)", b: B.papeles || "No (aviso externo)" },
+  );
+  return filas;
+}
+
 // ───────────────────────── Sección ─────────────────────────
 
 export default function Comparador() {
   const [modo, setModo] = useState<Modo>("auto");
   const primerAuto = autos.find((l) => l.precioUsd) ?? autos[0];
-  const primerInm = inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
+  // Arranca comparando dos alquileres reales si los hay; si no, el primer inmueble en venta de La Paz.
+  const alquileres = inmuebles.filter((l) => l.operacion === "Alquiler" && l.alquilerBs);
+  const primerInm = alquileres[0] ?? inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
+  const segundoInm = alquileres.find((l) => l.id !== primerInm?.id && l.dormitorios !== primerInm?.dormitorios) ?? alquileres[1];
   const [A, setA] = useState<Auto>(() => (primerAuto ? autoDesde(String(primerAuto.id)) : { ...autoVacio }));
   const [B, setB] = useState<Auto>({ ...autoVacio });
   const [IA, setIA] = useState<Inmueble>(() => (primerInm ? inmDesde(String(primerInm.id)) : { ...inmVacio }));
-  const [IB, setIB] = useState<Inmueble>({ ...inmVacio });
+  const [IB, setIB] = useState<Inmueble>(() => (segundoInm ? inmDesde(String(segundoInm.id)) : { ...inmVacio }));
   const [state, setState] = useState<"idle" | "sending" | "ok" | "error" | "off">("idle");
 
   const filas = useMemo(() => (modo === "auto" ? filasAuto(A, B) : filasInmueble(IA, IB)), [modo, A, B, IA, IB]);
@@ -414,7 +471,7 @@ export default function Comparador() {
     if (f.get("empresa")) return;
     const origen = (o: string, enlace: string) => enlace || (o !== "enlace" ? `aviso La Llave #${o}` : "");
     const lAuto = (x: Auto) => [x.nombre, x.anio, x.km && `${x.km} km`, x.precio && `${x.moneda} ${x.precio}`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
-    const lInm = (x: Inmueble) => [x.tipo, x.nombre, x.zona, x.precio && `${x.moneda} ${x.precio}`, x.m2 && `${x.m2} m²`, x.terreno && `terreno ${x.terreno} m²`, x.dorm && `${x.dorm} dorm.`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
+    const lInm = (x: Inmueble) => [x.op === "Alquiler" ? "ALQUILER" : "VENTA", x.tipo, x.nombre, x.zona, x.precio && `${x.moneda} ${x.precio}`, x.m2 && `${x.m2} m²`, x.terreno && `terreno ${x.terreno} m²`, x.dorm && `${x.dorm} dorm.`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
     setState("sending");
     const r = await submitForm({
       kind: "consulta",
