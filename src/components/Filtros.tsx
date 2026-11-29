@@ -5,9 +5,10 @@ import { arquetipo } from "@/data/arquetipos";
 import { EXTRAS, VACIO, TC, usd, bs, type Filtros as F } from "@/lib/filtros";
 
 const SECCIONES = [
-  ["", "Todo"], ["Casa", "Casas"], ["Departamento", "Deptos"], ["Terreno", "Terrenos"], ["Oficina", "Oficinas"], ["Auto", "Autos"],
+  ["", "Todo"], ["Casa", "Casas"], ["Departamento", "Deptos"], ["Terreno", "Terrenos"], ["Oficina", "Oficinas"], ["Auto", "Autos"], ["Alquiler", "Alquileres"],
 ] as const;
 const PRECIOS_INMUEBLE = [20000, 40000, 60000, 80000, 100000, 150000, 200000, 300000, 500000];
+const ALQUILERES_BS = [1500, 2000, 2500, 3000, 3500, 4000, 5000, 7000];
 const PRECIOS_AUTO = [5000, 10000, 15000, 20000, 30000, 40000, 60000];
 const MARCAS = ["Toyota", "Suzuki", "Nissan", "Hyundai", "Kia", "Renault", "Chevrolet", "Mitsubishi", "Volkswagen", "Ford", "Honda", "Mazda", "Chery", "JAC"];
 const ANIOS = [2024, 2022, 2020, 2018, 2015, 2010];
@@ -31,8 +32,10 @@ export default function Filtros({ f, set, total, hay }: { f: F; set: (f: F) => v
   const up = (p: Partial<F>) => set({ ...f, ...p });
   const esAuto = f.tipo === "Auto";
   const esTerreno = f.tipo === "Terreno";
-  const precio = (n: number) => (f.moneda === "Bs" ? bs(n) : usd(n));
-  const precios = esAuto ? PRECIOS_AUTO : PRECIOS_INMUEBLE;
+  const esAlquiler = f.tipo === "Alquiler";
+  // En Alquiler el precio va en Bs al mes, que es como se alquila en Bolivia.
+  const precio = (n: number) => (esAlquiler ? `Bs ${n.toLocaleString("es-BO")}/mes` : f.moneda === "Bs" ? bs(n) : usd(n));
+  const precios = esAlquiler ? ALQUILERES_BS : esAuto ? PRECIOS_AUTO : PRECIOS_INMUEBLE;
   const zonas = f.ciudad ? ZONAS[f.ciudad as keyof typeof ZONAS] ?? [] : [...(ZONAS["La Paz"] ?? []), ...(ZONAS["El Alto"] ?? [])];
   const toggle = (e: (typeof EXTRAS)[number]["id"]) => up({ con: f.con.includes(e) ? f.con.filter((x) => x !== e) : [...f.con, e] });
 
@@ -41,7 +44,7 @@ export default function Filtros({ f, set, total, hay }: { f: F; set: (f: F) => v
     set(tipo === "Auto"
       ? { ...VACIO, tipo, ciudad: f.ciudad, moneda: f.moneda, orden: f.orden, para: f.para }
       : { ...f, tipo, marca: "", anio: 0, km: 0, trans: "", comb: "", x4: false, ...(tipo === "Terreno" ? { dorm: 0, banos: 0 } : {}),
-          ...(f.tipo === "Auto" ? { min: 0, max: 0 } : {}) });
+          ...(f.tipo === "Auto" || f.tipo === "Alquiler" || tipo === "Alquiler" ? { min: 0, max: 0 } : {}) });
 
   const activos: [string, Partial<F>][] = [
     ...(f.para ? [[`Para: ${arquetipo(f.para)?.corto ?? f.para}`, { para: "" }] as [string, Partial<F>]] : []),
@@ -99,15 +102,15 @@ export default function Filtros({ f, set, total, hay }: { f: F; set: (f: F) => v
               ))}
             </Campo>
           )}
-          <Campo label={`Precio desde (${f.moneda})`} value={f.min} onChange={(v) => up({ min: Number(v) })}>
+          <Campo label={esAlquiler ? "Alquiler desde (Bs/mes)" : `Precio desde (${f.moneda})`} value={f.min} onChange={(v) => up({ min: Number(v) })}>
             <option value={0}>Sin mínimo</option>
             {precios.map((p) => <option key={p} value={p}>{precio(p)}</option>)}
           </Campo>
-          <Campo label={`Precio hasta (${f.moneda})`} value={f.max} onChange={(v) => up({ max: Number(v) })}>
+          <Campo label={esAlquiler ? "Alquiler hasta (Bs/mes)" : `Precio hasta (${f.moneda})`} value={f.max} onChange={(v) => up({ max: Number(v) })}>
             <option value={0}>Sin límite</option>
             {precios.map((p) => <option key={p} value={p}>{precio(p)}</option>)}
           </Campo>
-          <div className={`${celda} col-span-2 sm:col-span-1`}>
+          <div className={`${celda} col-span-2 sm:col-span-1 ${esAlquiler ? "invisible max-sm:hidden" : ""}`}>
             <span className="label-mono">Moneda</span>
             <div className="mt-1 flex border-2 border-ink font-mono text-xs font-semibold">
               {(["USD", "Bs"] as const).map((m) => (
