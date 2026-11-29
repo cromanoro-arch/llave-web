@@ -10,10 +10,12 @@ import { useEffect, useState } from "react";
 import Filtros from "./Filtros";
 import { aplicar, escribir, leer, EVENTO, VACIO, TC, type Filtros as F } from "@/lib/filtros";
 
-const toBs = (usd: string) => {
-  const n = Number(usd.replace(/[^\d]/g, ""));
+// Muestra el precio en la otra moneda (Ley 453: USD y Bs).
+const otherCurrency = (price: string) => {
+  const n = Number(price.replace(/[^\d]/g, ""));
   if (!n) return "";
-  return `Bs ${(n * TC).toLocaleString("es-BO", { maximumFractionDigits: 0 })}`;
+  const fmt = (x: number) => x.toLocaleString("es-BO", { maximumFractionDigits: 0 });
+  return price.trim().startsWith("Bs") ? `≈ USD ${fmt(n / TC)}` : `Bs ${fmt(n * TC)}`;
 };
 const fecha = (iso: string) => {
   const [y, m] = iso.split("-");
@@ -87,6 +89,7 @@ export default function Listings() {
               <span className="absolute left-3 top-3 bg-ink px-2 py-1 font-mono text-[11px] font-semibold uppercase text-yel">
                 {l.operacion === "Alquiler" ? "Alquiler" : seccion[l.type]} · Aviso {String(l.id).padStart(4, "0")}
               </span>
+              {l.draft && <span className="absolute right-3 top-3 bg-red px-2 py-1 font-mono text-[11px] font-semibold uppercase text-white">Borrador · no publicado</span>}
               {l.photos > 0 && <span className="absolute bottom-3 left-3 bg-paper-card px-2 py-0.5 font-mono text-[11px]">{l.photos} fotos{l.fuente ? ` · ${l.fuente.sitio}` : ""}</span>}
             </div>
             {l.tag && <span className="stamp absolute right-3 top-[132px]">{l.tag}</span>}
@@ -105,7 +108,7 @@ export default function Listings() {
                   {l.expensasBs ? ` · total con expensas Bs ${(l.alquilerBs + l.expensasBs).toLocaleString("es-BO")}` : ""}
                 </p>
               ) : (
-                toBs(l.price) && <p className="mt-1 font-mono text-[11px] text-ink-mute">{toBs(l.price)} · TC oficial</p>
+                otherCurrency(l.price) && <p className="mt-1 font-mono text-[11px] text-ink-mute">{otherCurrency(l.price)} · TC oficial</p>
               )}
               <dl className="mt-3 font-mono text-[12.5px]">
                 {l.specs.map((s) => (
@@ -121,6 +124,16 @@ export default function Listings() {
                   La Llave aún no lo verificó.{" "}
                   <a href={l.fuente.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-red underline">Ver aviso original ↗</a>
                 </p>
+              )}
+              {!l.fuente && l.fotos && l.fotos.length > 1 && (
+                <div className="mt-3 flex gap-1.5">
+                  {l.fotos.map((src, i) => (
+                    <a key={src} href={src} target="_blank" rel="noopener" className="block h-12 flex-1 overflow-hidden border border-ink">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={`${l.title}, foto ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+                    </a>
+                  ))}
+                </div>
               )}
               {l.verified && <p className="mt-3 bg-ink px-3 py-2 font-mono text-[11px] font-semibold uppercase text-yel">✓ {l.verified}</p>}
               <div className="mt-auto pt-4"><div className="grid grid-cols-2 border-2 border-ink">
