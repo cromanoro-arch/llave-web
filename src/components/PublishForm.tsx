@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { submitForm } from "@/lib/submit";
+import { ambientesATexto } from "@/data/ambientes";
+import AmbientesEditor, { sugeridos, type AmbEdit } from "./AmbientesEditor";
 
 const cls = "field mt-1 placeholder:text-ink-mute";
 const TIPOS = ["Auto", "Camioneta / SUV", "Moto", "Casa", "Departamento", "Terreno", "Local / Oficina"];
@@ -12,6 +14,8 @@ export default function PublishForm() {
   const [state, setState] = useState<"idle" | "sending" | "ok" | "error" | "off">("idle");
   const [tipo, setTipo] = useState(TIPOS[0]);
   const isAuto = ["Auto", "Camioneta / SUV", "Moto"].includes(tipo);
+  const conAmbientes = !isAuto && tipo !== "Terreno";
+  const [ambientes, setAmbientes] = useState<AmbEdit[]>(sugeridos);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,14 +37,19 @@ export default function PublishForm() {
       celular: v("celular"),
       dueno: v("dueno") ? "Sí, soy el dueño" : "",
       permiso: v("permiso") ? "Sí (formulario web)" : "",
+      // Ficha por ambiente: "Dormitorio principal 18 m² (en suite); Cocina 12 m²…"
+      ambientes: conAmbientes ? ambientesATexto(ambientes) : "",
+      niveles: conAmbientes ? v("niveles") : "",
+      gradas: conAmbientes ? v("gradas") : "",
     };
+    const ficha = [data.ambientes, data.niveles && `${data.niveles} planta(s)`, data.gradas && `${data.gradas} gradas`].filter(Boolean).join(" · ");
     const r = await submitForm({
       ...data,
       // Para el script anterior, que guarda todo lo que no es "visita" en la pestaña Consultas:
       motivo: `Publicar: ${data.tipo}`,
-      mensaje: `${data.resumen} · ${data.ciudad} ${data.zona} · $us ${data.precio_usd} / Bs ${data.precio_bs} · ${data.identificacion} · ${data.dueno}`,
+      mensaje: `${data.resumen} · ${data.ciudad} ${data.zona} · $us ${data.precio_usd} / Bs ${data.precio_bs} · ${data.identificacion} · ${data.dueno}${ficha ? ` · Ambientes: ${ficha}` : ""}`,
     });
-    if (r === "ok") form.reset();
+    if (r === "ok") { form.reset(); setAmbientes(sugeridos()); }
     setState(r === "ok" ? "ok" : r === "error" ? "error" : "off");
   }
 
@@ -75,6 +84,20 @@ export default function PublishForm() {
         <label className="label-mono">Precio $us<input name="precio_usd" inputMode="numeric" maxLength={12} className={cls} /></label>
         <label className="label-mono">Precio Bs<input name="precio_bs" inputMode="numeric" maxLength={12} className={cls} /></label>
       </div>
+      {conAmbientes && (
+        <fieldset className="border-2 border-ink bg-paper p-3 sm:p-4">
+          <legend className="bg-ink px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-yel">Ficha por ambiente · recomendado</legend>
+          <p className="text-sm leading-snug text-ink-soft">
+            Los m² de cada ambiente. Con esto el comprador compara tu cocina con otra cocina y tu dormitorio con otro dormitorio, y ve en qué gana el tuyo.
+            <span className="mt-1 block font-mono text-[11px] text-ink-mute">¿No sabes los m²? Largo × ancho en metros: 4 × 3,5 = 14 m². Si no lo sabes, déjalo vacío y lo medimos en la visita.</span>
+          </p>
+          <div className="mt-3"><AmbientesEditor value={ambientes} onChange={setAmbientes} /></div>
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-ink pt-3">
+            <label className="label-mono">Plantas / niveles<input name="niveles" inputMode="numeric" maxLength={2} placeholder={tipo === "Departamento" ? "1" : "2"} className={cls} /></label>
+            <label className="label-mono">Gradas (escalones)<input name="gradas" inputMode="numeric" maxLength={3} placeholder="0 = a nivel" className={cls} /></label>
+          </div>
+        </fieldset>
+      )}
       <label className="label-mono">{isAuto ? "Placa (opcional)" : "N.º de inmueble o folio real (opcional)"}
         <input name="identificacion" maxLength={40} className={cls} />
       </label>

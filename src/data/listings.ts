@@ -1,4 +1,5 @@
 import type { ArquetipoId } from "./arquetipos";
+import type { Ambiente } from "./ambientes";
 
 export type Listing = {
   id: number;
@@ -41,6 +42,10 @@ export type Listing = {
   churrasquera?: boolean;
   ascensor?: boolean;
   mascotas?: boolean; // acepta mascotas
+  // Ficha por ambiente (la carga el vendedor en "Publicar"; ver src/data/ambientes.ts)
+  ambientes?: Ambiente[];
+  niveles?: number; // plantas de la casa o del depto (dúplex = 2)
+  gradas?: number; // escalones que hay que subir dentro de la vivienda o para llegar (0 = todo a nivel o con ascensor)
   // Autos
   marca?: string;
   anio?: number;
@@ -63,10 +68,20 @@ const todos: Listing[] = [
     ciudad: "La Paz", marca: "Renault", anio: 2020, km: 40000, combustible: "Gasolina", carroceria: "SUV" },
   { id: 1, gancho: "¿Quieres que tus hijos jueguen en su propio jardín?", para: ["familia", "futbolista", "exterior"], cta: "Quiero conocerla",
     type: "Casa", title: "Casa de 3 dormitorios con jardín", city: "Equipetrol Norte, Santa Cruz", price: "USD 95.000", specs: ["220 m² terreno", "3 dorm.", "2 baños", "Garaje 2 autos"], tag: "Folio real al día", hue: "from-emerald-200 to-teal-100", icon: "house", photos: 18, verified: "Folio real y alodial al 28/10/2026", extra: "Entrega inmediata",
-    ciudad: "Santa Cruz", zona: "Equipetrol Norte", precioUsd: 95000, dormitorios: 3, banos: 2, terrenoM2: 220, garaje: 2, jardin: true },
+    ciudad: "Santa Cruz", zona: "Equipetrol Norte", precioUsd: 95000, dormitorios: 3, banos: 2, terrenoM2: 220, garaje: 2, jardin: true,
+    niveles: 2, gradas: 16, ambientes: [
+      { tipo: "Dormitorio principal", m2: 16, piso: 2, nota: "en suite" }, { tipo: "Dormitorio", m2: 12, piso: 2 }, { tipo: "Dormitorio", m2: 10.5, piso: 2 },
+      { tipo: "Baño", m2: 6, nota: "en suite" }, { tipo: "Baño", m2: 4.5 }, { tipo: "Cocina", m2: 11 }, { tipo: "Living-comedor", m2: 34 },
+      { tipo: "Lavandería", m2: 5 }, { tipo: "Jardín", m2: 60 }, { tipo: "Garaje", m2: 30 },
+    ] },
   { id: 2, gancho: "¿Buscas un departamento de lujo con vista al Illimani?", para: ["lujo", "alquiler", "futbolista", "inversion"], cta: "Quiero ver la vista",
     type: "Departamento", title: "Departamento con vista al Illimani", city: "Calacoto, La Paz", price: "USD 128.000", specs: ["105 m²", "2 dorm.", "Parqueo", "Expensas Bs 450"], tag: "Apto crédito social", hue: "from-sky-200 to-indigo-100", icon: "building", photos: 22, verified: "Folio real propio (PH) al 30/10/2026", extra: "Apto crédito social",
-    ciudad: "La Paz", zona: "Calacoto", precioUsd: 128000, dormitorios: 2, banos: 2, m2: 105, garaje: 1, terraza: true },
+    ciudad: "La Paz", zona: "Calacoto", precioUsd: 128000, dormitorios: 2, banos: 2, m2: 105, garaje: 1, terraza: true,
+    niveles: 1, gradas: 0, ambientes: [
+      { tipo: "Dormitorio principal", m2: 15, nota: "en suite, vista al Illimani" }, { tipo: "Dormitorio", m2: 11 },
+      { tipo: "Baño", m2: 5.5, nota: "en suite" }, { tipo: "Baño", m2: 4 }, { tipo: "Cocina", m2: 9 }, { tipo: "Living-comedor", m2: 32 },
+      { tipo: "Terraza", m2: 12 }, { tipo: "Lavandería", m2: 4 },
+    ] },
   { id: 3, gancho: "¿Tienes dólares parados? Ponlos en tierra con papeles.", para: ["inversion", "exterior"], cta: "Quiero ver el lote",
     type: "Terreno", title: "Lote urbano con plano aprobado", city: "Tiquipaya, Cochabamba", price: "USD 48.000", specs: ["360 m²", "Agua y luz", "Uso residencial", "Calle asfaltada"], tag: "Plano visado", hue: "from-amber-200 to-orange-100", icon: "land", photos: 12, verified: "Plano aprobado y folio al 25/10/2026", extra: "Agua, luz y alcantarillado",
     ciudad: "Cochabamba", zona: "Tiquipaya", precioUsd: 48000, terrenoM2: 360 },
@@ -75,7 +90,13 @@ const todos: Listing[] = [
     ciudad: "La Paz", precioUsd: 21500, marca: "Suzuki", anio: 2021, km: 48000, transmision: "Automática", combustible: "Gasolina", traccion: "4x2", carroceria: "SUV" },
   { id: 5, gancho: "¿Tus hijos necesitan su cuarto y un colegio a 5 minutos?", para: ["familia", "exterior"], cta: "Quiero conocerla",
     type: "Casa", title: "Casa familiar cerca de colegios", city: "Queru Queru, Cochabamba", price: "USD 165.000", specs: ["300 m² terreno", "4 dorm.", "3 baños", "Churrasquera"], hue: "from-lime-200 to-emerald-100", icon: "house", photos: 20, verified: "Folio real e IPBI 5 gestiones al día", extra: "Cerca de 3 colegios",
-    ciudad: "Cochabamba", zona: "Queru Queru", precioUsd: 165000, dormitorios: 4, banos: 3, terrenoM2: 300, garaje: 1, jardin: true, churrasquera: true },
+    ciudad: "Cochabamba", zona: "Queru Queru", precioUsd: 165000, dormitorios: 4, banos: 3, terrenoM2: 300, garaje: 1, jardin: true, churrasquera: true,
+    niveles: 2, gradas: 18, ambientes: [
+      { tipo: "Dormitorio principal", m2: 20, piso: 2, nota: "con walk-in closet" }, { tipo: "Dormitorio", m2: 13, piso: 2 }, { tipo: "Dormitorio", m2: 12, piso: 2 }, { tipo: "Dormitorio", m2: 9, piso: 1 },
+      { tipo: "Baño", m2: 7, nota: "en suite" }, { tipo: "Baño", m2: 5 }, { tipo: "Baño", m2: 4 }, { tipo: "Cocina", m2: 14 },
+      { tipo: "Living", m2: 26 }, { tipo: "Comedor", m2: 16 }, { tipo: "Estudio", m2: 9 }, { tipo: "Dependencias de servicio", m2: 10 },
+      { tipo: "Jardín", m2: 85 }, { tipo: "Garaje", m2: 15 },
+    ] },
   { id: 6, gancho: "¿Tu trabajo empieza donde se acaba el asfalto?", para: ["trabajo"], cta: "Quiero probarla",
     type: "Auto", title: "Toyota Hilux 2019 diésel", city: "Santa Cruz", price: "USD 33.900", specs: ["92.000 km", "Diésel", "4x4", "Revisión mecánica"], tag: "Historial verificado", hue: "from-slate-200 to-sky-100", icon: "car", photos: 30, verified: "RUAT y chasis verificados al 31/10/2026", extra: "Inspección mecánica de 120 puntos",
     ciudad: "Santa Cruz", precioUsd: 33900, marca: "Toyota", anio: 2019, km: 92000, combustible: "Diésel", traccion: "4x4", carroceria: "Camioneta" },

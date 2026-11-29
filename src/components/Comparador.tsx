@@ -2,6 +2,9 @@
 import { useMemo, useState } from "react";
 import { listings, type Listing } from "@/data/listings";
 import { submitForm } from "@/lib/submit";
+import { ambientesATexto } from "@/data/ambientes";
+import AmbientesEditor, { aAmbientes, desdeAmbientes, type AmbEdit } from "./AmbientesEditor";
+import AmbientesVS from "./AmbientesVS";
 
 // Comparador "VS" de autos y de inmuebles (casas, departamentos, terrenos, oficinas).
 // El comprador elige un aviso de La Llave o pega el enlace de cualquier aviso (Marketplace,
@@ -76,8 +79,11 @@ type Inmueble = {
   papeles: string;
   op: "Venta" | "Alquiler"; // en Alquiler, el precio es por mes
   foto: string;
+  ambientes: AmbEdit[]; // m² de cada ambiente (ficha por ambiente)
+  niveles: string;
+  gradas: string;
 };
-const inmVacio: Inmueble = { origen: "enlace", enlace: "", nombre: "", tipo: "", zona: "", precio: "", moneda: "USD", m2: "", terreno: "", dorm: "", banos: "", garaje: "", expensas: "", extras: [], papeles: "", op: "Venta", foto: "" };
+const inmVacio: Inmueble = { origen: "enlace", enlace: "", nombre: "", tipo: "", zona: "", precio: "", moneda: "USD", m2: "", terreno: "", dorm: "", banos: "", garaje: "", expensas: "", extras: [], papeles: "", op: "Venta", foto: "", ambientes: [], niveles: "", gradas: "" };
 const inmuebles = listings.filter((l) => l.type !== "Auto");
 
 function inmDesde(id: string): Inmueble {
@@ -93,6 +99,7 @@ function inmDesde(id: string): Inmueble {
     expensas: l.expensasBs !== undefined ? String(l.expensasBs) : (l.specs.find((x) => /expensas/i.test(x)) ?? "").replace(/[^\d]/g, ""), extras,
     papeles: l.verified ? `Sí: ${l.verified}` : l.fuente ? `No: aviso de ${l.fuente.publica.toLowerCase()} en ${l.fuente.sitio}` : "",
     op: l.operacion ?? "Venta", foto: l.fotos?.[0] ?? "",
+    ambientes: desdeAmbientes(l.ambientes), niveles: s(l.niveles), gradas: s(l.gradas),
   };
 }
 
@@ -278,10 +285,10 @@ function LadoInmueble({ letra, a, set }: { letra: "A" | "B"; a: Inmueble; set: (
         <select value={a.origen} onChange={(e) => set(e.target.value === "enlace" ? { ...inmVacio, op: a.op, moneda: a.op === "Alquiler" ? "Bs" : "USD" } : inmDesde(e.target.value))} className={cls} aria-label={`Inmueble ${letra}`}>
           <option value="enlace">Pegar el enlace de otro aviso</option>
           <optgroup label="En venta">
-            {inmuebles.filter((l) => l.operacion !== "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+            {inmuebles.filter((l) => l.operacion !== "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.ambientes?.length ? "★ " : ""}{l.title}</option>)}
           </optgroup>
           <optgroup label="En alquiler">
-            {inmuebles.filter((l) => l.operacion === "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.title} · {l.price}</option>)}
+            {inmuebles.filter((l) => l.operacion === "Alquiler").map((l) => <option key={l.id} value={l.id}>{l.ambientes?.length ? "★ " : ""}{l.title} · {l.price}</option>)}
           </optgroup>
         </select>
       </div>
@@ -331,12 +338,32 @@ function LadoInmueble({ letra, a, set }: { letra: "A" | "B"; a: Inmueble; set: (
                 </button>
               ))}
             </div>
+            <details open={a.ambientes.length > 0 || undefined} className="mt-1 border-2 border-ink bg-white">
+              <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 font-mono text-[11px] font-semibold uppercase">
+                <span>▦ Ambiente por ambiente</span>
+                <span className="font-normal normal-case text-ink-mute">{a.ambientes.length ? `${a.ambientes.length} ambientes` : "m² de cada cuarto, cocina, living…"}</span>
+              </summary>
+              <div className="grid gap-2 border-t-2 border-ink p-2.5">
+                <AmbientesEditor value={a.ambientes} onChange={(v) => set({ ...a, ambientes: v })} notas={false} />
+                <div className="grid grid-cols-2 gap-2 border-t border-ink pt-2">
+                  <Campo t="Plantas / niveles"><input value={a.niveles} onChange={up("niveles")} inputMode="numeric" placeholder="Ej.: 2" className={cls} /></Campo>
+                  <Campo t="Gradas (escalones)"><input value={a.gradas} onChange={up("gradas")} inputMode="numeric" placeholder="0 = todo a nivel" className={cls} /></Campo>
+                </div>
+              </div>
+            </details>
           </>
         )}
       </div>
     </div>
   );
 }
+
+// "2 plantas · 16 gradas" / "1 planta · sin gradas"
+const plantasTxt = (x: Inmueble) => {
+  const n = num(x.niveles);
+  const g = x.gradas.trim() === "" ? undefined : Number(x.gradas.replace(/[^\d]/g, "") || 0);
+  return [n && `${n} planta${n > 1 ? "s" : ""}`, g === undefined ? "" : g === 0 ? "sin gradas" : `${g} gradas`].filter(Boolean).join(" · ");
+};
 
 // ───────────────────────── Filas de cada modo ─────────────────────────
 
@@ -452,8 +479,10 @@ export default function Comparador() {
   const primerAuto = autos.find((l) => l.precioUsd) ?? autos[0];
   // Arranca comparando dos alquileres reales si los hay; si no, el primer inmueble en venta de La Paz.
   const alquileres = inmuebles.filter((l) => l.operacion === "Alquiler" && l.alquilerBs);
-  const primerInm = alquileres[0] ?? inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
-  const segundoInm = alquileres.find((l) => l.id !== primerInm?.id && l.dormitorios !== primerInm?.dormitorios) ?? alquileres[1];
+  // Si hay avisos con ficha por ambiente, arranca con dos de ellos para lucir la comparación cuarto por cuarto.
+  const conFicha = inmuebles.filter((l) => l.ambientes?.length && l.operacion !== "Alquiler");
+  const primerInm = (conFicha.length > 1 ? conFicha[0] : undefined) ?? alquileres[0] ?? inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
+  const segundoInm = (conFicha.length > 1 ? conFicha.find((l) => l.id !== conFicha[0].id && l.type === conFicha[0].type) ?? conFicha[1] : undefined) ?? alquileres.find((l) => l.id !== primerInm?.id && l.dormitorios !== primerInm?.dormitorios) ?? alquileres[1];
   const [A, setA] = useState<Auto>(() => (primerAuto ? autoDesde(String(primerAuto.id)) : { ...autoVacio }));
   const [B, setB] = useState<Auto>({ ...autoVacio });
   const [IA, setIA] = useState<Inmueble>(() => (primerInm ? inmDesde(String(primerInm.id)) : { ...inmVacio }));
@@ -471,7 +500,7 @@ export default function Comparador() {
     if (f.get("empresa")) return;
     const origen = (o: string, enlace: string) => enlace || (o !== "enlace" ? `aviso La Llave #${o}` : "");
     const lAuto = (x: Auto) => [x.nombre, x.anio, x.km && `${x.km} km`, x.precio && `${x.moneda} ${x.precio}`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
-    const lInm = (x: Inmueble) => [x.op === "Alquiler" ? "ALQUILER" : "VENTA", x.tipo, x.nombre, x.zona, x.precio && `${x.moneda} ${x.precio}`, x.m2 && `${x.m2} m²`, x.terreno && `terreno ${x.terreno} m²`, x.dorm && `${x.dorm} dorm.`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
+    const lInm = (x: Inmueble) => [x.op === "Alquiler" ? "ALQUILER" : "VENTA", x.tipo, x.nombre, x.zona, x.precio && `${x.moneda} ${x.precio}`, x.m2 && `${x.m2} m²`, x.terreno && `terreno ${x.terreno} m²`, x.dorm && `${x.dorm} dorm.`, x.ambientes.length && `ambientes: ${ambientesATexto(x.ambientes)}`, origen(x.origen, x.enlace)].filter(Boolean).join(" · ");
     setState("sending");
     const r = await submitForm({
       kind: "consulta",
@@ -523,6 +552,9 @@ export default function Comparador() {
       </div>
 
       <Resultado filas={filas} nombreA={nombreA} nombreB={nombreB} />
+      {modo === "inmueble" && IA.tipo !== "Terreno" && IB.tipo !== "Terreno" && (
+        <AmbientesVS A={aAmbientes(IA.ambientes)} B={aAmbientes(IB.ambientes)} nombreA={nombreA} nombreB={nombreB} plantas={{ a: plantasTxt(IA), b: plantasTxt(IB) }} />
+      )}
       <p className="mt-2 label-mono">Precios en Bs al dólar oficial de Bs 6,96. Comparamos solo los datos que pusiste; no inventamos nada.</p>
 
       <div className="mt-8 grid gap-6 border-[3px] border-ink bg-yel-tape p-6 lg:grid-cols-[1.1fr_.9fr]">

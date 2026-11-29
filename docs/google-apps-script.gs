@@ -21,7 +21,10 @@ function doPost(e) {
       num(d.precio_usd), num(d.precio_bs), clean(d.nombre), clean(d.celular),
       "Formulario de la web", "", "Por confirmar", clean(d.identificacion), "Sin revisar", "",
       "Pendiente", "3. Interesado", "Escribir por WhatsApp y pedir fotos", now,
-      "Desde la web: " + clean(d.dueno) + " · acepta que lo contactemos",
+      "Desde la web: " + clean(d.dueno) + " · acepta que lo contactemos" +
+        (d.ambientes ? " · Ambientes: " + clean(d.ambientes) : "") +
+        (d.niveles ? " · " + clean(d.niveles) + " planta(s)" : "") +
+        (d.gradas ? " · " + clean(d.gradas) + " gradas" : ""),
     ]]);
   } else if (d.kind === "visita") {
     ss.getSheetByName("Visitas").appendRow([
