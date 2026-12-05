@@ -475,14 +475,15 @@ function filasAlquiler(A: Inmueble, B: Inmueble, a: Calc, b: Calc, n: (v?: numbe
 // ───────────────────────── Sección ─────────────────────────
 
 export default function Comparador() {
-  const [modo, setModo] = useState<Modo>("auto");
+  const [modo, setModo] = useState<Modo>("inmueble"); // arranca en inmuebles: hoy el foco son los alquileres
   const primerAuto = autos.find((l) => l.precioUsd) ?? autos[0];
   // Arranca comparando dos alquileres reales si los hay; si no, el primer inmueble en venta de La Paz.
   const alquileres = inmuebles.filter((l) => l.operacion === "Alquiler" && l.alquilerBs);
   // Si hay avisos con ficha por ambiente, arranca con dos de ellos para lucir la comparación cuarto por cuarto.
   const conFicha = inmuebles.filter((l) => l.ambientes?.length && l.operacion !== "Alquiler");
-  const primerInm = (conFicha.length > 1 ? conFicha[0] : undefined) ?? alquileres[0] ?? inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
-  const segundoInm = (conFicha.length > 1 ? conFicha.find((l) => l.id !== conFicha[0].id && l.type === conFicha[0].type) ?? conFicha[1] : undefined) ?? alquileres.find((l) => l.id !== primerInm?.id && l.dormitorios !== primerInm?.dormitorios) ?? alquileres[1];
+  // Hoy la prioridad son los alquileres reales: si hay, arranca con dos de ellos.
+  const primerInm = alquileres[0] ?? (conFicha.length > 1 ? conFicha[0] : undefined) ?? inmuebles.find((l) => l.precioUsd && l.ciudad === "La Paz") ?? inmuebles[0];
+  const segundoInm = (alquileres.length > 1 ? alquileres[1] : undefined) ?? (conFicha.length > 1 ? conFicha.find((l) => l.id !== conFicha[0].id && l.type === conFicha[0].type) ?? conFicha[1] : undefined) ?? alquileres.find((l) => l.id !== primerInm?.id && l.dormitorios !== primerInm?.dormitorios) ?? alquileres[1];
   const [A, setA] = useState<Auto>(() => (primerAuto ? autoDesde(String(primerAuto.id)) : { ...autoVacio }));
   const [B, setB] = useState<Auto>({ ...autoVacio });
   const [IA, setIA] = useState<Inmueble>(() => (primerInm ? inmDesde(String(primerInm.id)) : { ...inmVacio }));

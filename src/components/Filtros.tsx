@@ -8,7 +8,7 @@ const SECCIONES = [
   ["", "Todo"], ["Casa", "Casas"], ["Departamento", "Deptos"], ["Terreno", "Terrenos"], ["Oficina", "Oficinas"], ["Auto", "Autos"], ["Alquiler", "Alquileres"],
 ] as const;
 const PRECIOS_INMUEBLE = [20000, 40000, 60000, 80000, 100000, 150000, 200000, 300000, 500000];
-const ALQUILERES_BS = [1500, 2000, 2500, 3000, 3500, 4000, 5000, 7000];
+const ALQUILERES_BS = [2000, 3000, 3500, 4000, 5000, 6000, 7000, 8000, 10000];
 const PRECIOS_AUTO = [5000, 10000, 15000, 20000, 30000, 40000, 60000];
 const MARCAS = ["Toyota", "Suzuki", "Nissan", "Hyundai", "Kia", "Renault", "Chevrolet", "Mitsubishi", "Volkswagen", "Ford", "Honda", "Mazda", "Chery", "JAC"];
 const ANIOS = [2024, 2022, 2020, 2018, 2015, 2010];
