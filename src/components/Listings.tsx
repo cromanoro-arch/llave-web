@@ -91,6 +91,10 @@ export default function Listings() {
               </span>
               {l.draft && <span className="absolute right-3 top-3 bg-red px-2 py-1 font-mono text-[11px] font-semibold uppercase text-white">Borrador · no publicado</span>}
               {l.photos > 0 && <span className="absolute bottom-3 left-3 bg-paper-card px-2 py-0.5 font-mono text-[11px]">{l.photos} fotos{l.fuente ? ` · ${l.fuente.sitio}` : ""}</span>}
+              {!l.fotos?.length && l.fuente && (
+                <a href={l.fuente.url} target="_blank" rel="noopener noreferrer"
+                  className="absolute bottom-3 left-3 bg-paper-card px-2 py-0.5 font-mono text-[11px] font-semibold underline">Ver fotos ↗</a>
+              )}
             </div>
             {l.tag && <span className="stamp absolute right-3 top-[132px]">{l.tag}</span>}
             <div className="flex flex-1 flex-col p-5">
@@ -119,7 +123,8 @@ export default function Listings() {
               </dl>
               {l.fuente && (
                 <p className="mt-3 border-2 border-dashed border-ink px-3 py-2 font-mono text-[11px] leading-snug">
-                  Publica: <b>{l.fuente.publica}</b> en {l.fuente.sitio} · actualizado {fecha(l.fuente.actualizado)}.
+                  {l.fuente.publica === "Sin confirmar" ? <>Aviso de {l.fuente.sitio}</> : <>Publica: <b>{l.fuente.publica}</b> en {l.fuente.sitio}</>}
+                  {" · "}{l.fuente.sitio === "InfoCasas" ? "actualizado" : "visto activo en"} {fecha(l.fuente.actualizado)}.
                   {l.fuente.publica === "Inmobiliaria" && " Suelen cobrar 1 mes de comisión y 1 de garantía."}{" "}
                   La Llave aún no lo verificó.{" "}
                   <a href={l.fuente.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-red underline">Ver aviso original ↗</a>

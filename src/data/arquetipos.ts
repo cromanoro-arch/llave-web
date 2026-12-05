@@ -3,7 +3,7 @@
 // Regla (Ley 453): los mensajes hablan de la necesidad del comprador, nunca prometen
 // ganancias, escasez ni urgencia falsas. El precio sigue visible en cada aviso.
 
-export type ArquetipoId = "familia" | "lujo" | "futbolista" | "inversion" | "exterior" | "alquiler" | "primerauto" | "trabajo";
+export type ArquetipoId = "familia" | "lujo" | "futbolista" | "inversion" | "exterior" | "alquiler" | "primerauto" | "trabajo" | "inquilino";
 
 export type Arquetipo = {
   id: ArquetipoId;
@@ -70,6 +70,13 @@ export const ARQUETIPOS: Arquetipo[] = [
     promesa: "Camionetas 4x4 diésel con revisión mecánica completa, para el campo, la mina o la obra. Que el vehículo no sea lo que te falle.",
     cta: "Ver camionetas de trabajo",
     pedido: "Hola, busco una camioneta para trabajo en __. La necesito para __.",
+  },
+  {
+    id: "inquilino", corto: "Buscan dónde alquilar",
+    pregunta: "¿Buscas departamento en alquiler y no quieres perder el día viendo avisos?",
+    promesa: "Juntamos en un solo lugar los alquileres de la zona, con el precio en Bs al mes, las expensas y quién lo publica. Compara dos lado a lado y te acompañamos a verlos.",
+    cta: "Ver alquileres",
+    pedido: "Hola, busco departamento en alquiler en la zona __, de __ dormitorios, hasta __ Bs al mes.",
   },
 ];
 

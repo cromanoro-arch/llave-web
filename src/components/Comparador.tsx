@@ -97,7 +97,7 @@ function inmDesde(id: string): Inmueble {
     origen: id, enlace: "", nombre: l.title, tipo: l.type, zona: [l.zona, l.ciudad].filter(Boolean).join(", "),
     ...(l.operacion === "Alquiler" ? { precio: s(l.alquilerBs), moneda: "Bs" as const } : { precio: s(l.precioUsd), moneda: "USD" as const }), m2: s(l.m2), terreno: s(l.terrenoM2), dorm: s(l.dormitorios), banos: s(l.banos), garaje: s(l.garaje),
     expensas: l.expensasBs !== undefined ? String(l.expensasBs) : (l.specs.find((x) => /expensas/i.test(x)) ?? "").replace(/[^\d]/g, ""), extras,
-    papeles: l.verified ? `Sí: ${l.verified}` : l.fuente ? `No: aviso de ${l.fuente.publica.toLowerCase()} en ${l.fuente.sitio}` : "",
+    papeles: l.verified ? `Sí: ${l.verified}` : l.fuente ? `No: aviso de ${l.fuente.sitio}${l.fuente.publica !== "Sin confirmar" ? ` (${l.fuente.publica.toLowerCase()})` : ""}` : "",
     op: l.operacion ?? "Venta", foto: l.fotos?.[0] ?? "",
     ambientes: desdeAmbientes(l.ambientes), niveles: s(l.niveles), gradas: s(l.gradas),
   };
